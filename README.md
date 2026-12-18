@@ -97,9 +97,18 @@ Aturan keamanan multi-tenant yang ketat diuji langsung di Firebase Emulator (`te
 ## ⚙️ Konfigurasi Variabel Lingkungan (`.env`)
 
 Salin berkas `.env.example` ke `.env`:
+
+Isi konfigurasi Firebase milik proyek Anda pada `.env` lokal atau environment build.
+Template sengaja tidak memuat API key; `.env` dan varian environment lokal diabaikan oleh Git.
+Jika key pernah terlanjur di-commit, tinjau pembatasan API dan aplikasi di Google Cloud,
+lalu rotasi/cabut key tersebut bila diperlukan. Menghapusnya dari file tidak mencabut
+key atau menghapusnya dari riwayat Git. Nilai `EXPO_PUBLIC_*` tetap masuk ke aplikasi
+klien; keamanan data Firebase bergantung pada Authentication, Security Rules, dan
+App Check, bukan kerahasiaan konfigurasi klien.
+
 ```env
 # --- 1. Firebase Client Configuration (Wajib untuk Mode Firebase) ---
-EXPO_PUBLIC_FIREBASE_API_KEY=your-api-key
+EXPO_PUBLIC_FIREBASE_API_KEY=
 EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
 EXPO_PUBLIC_FIREBASE_PROJECT_ID=your-project
 EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app

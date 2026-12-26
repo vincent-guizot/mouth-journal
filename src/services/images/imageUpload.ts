@@ -1,3 +1,4 @@
+import { userStoragePath } from '../../config/firebasePaths';
 import { FirebaseStorage, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { AppMode } from '../../config/env';
 import { BackendNotConfiguredError } from '../../repositories/sync/remote';
@@ -69,7 +70,7 @@ export const resolveContentType = (declared: string | undefined, blobType: strin
 export const isRemoteImageUrl = (uri: string) => uri.startsWith('https://');
 
 /**
- * Uploads to /users/{uid}/{folder}/{id}.{ext}. Never "succeeds" with a local URI in
+ * Uploads to /apps/mouthjournal/users/{uid}/{folder}/{id}.{ext}. Never "succeeds" with a local URI in
  * Firebase mode: a too-large file, unsupported type or failed upload throws.
  * Demo mode returns the local URI explicitly flagged as kind: 'local'.
  */
@@ -100,7 +101,7 @@ export const uploadImage = async (
     throw new ImageUploadError('unsupported-type', `Format foto tidak didukung (${input.mimeType || blob.type || 'tidak diketahui'}). Gunakan JPEG, PNG, WebP, atau HEIC.`);
   }
 
-  const storagePath = `users/${input.userId}/${input.folder}/${generateId()}.${ALLOWED_IMAGE_TYPES[contentType]}`;
+  const storagePath = `${userStoragePath(input.userId)}/${input.folder}/${generateId()}.${ALLOWED_IMAGE_TYPES[contentType]}`;
   try {
     const storageRef = ref(deps.storage, storagePath);
     await uploadBytes(storageRef, blob.bytes, { contentType });

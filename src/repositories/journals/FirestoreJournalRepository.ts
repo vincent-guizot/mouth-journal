@@ -1,3 +1,4 @@
+import { userFirestorePath } from '../../config/firebasePaths';
 import { Journal, JournalDraft } from '../../models/journal';
 import { computeOverallRating, journalSchemaFor } from '../../schemas/journalSchema';
 import { generateId } from '../../utils/ids';
@@ -22,7 +23,7 @@ const stripOwnedFields = <T extends object>(input: T) => {
 };
 
 /**
- * Journals live at /users/{uid}/journals/{journalId}. Offline-first via
+ * Journals live at /apps/mouthjournal/users/{uid}/journals/{journalId}. Offline-first via
  * OfflineCollection (cache → queue → Firestore).
  */
 export class FirestoreJournalRepository implements IJournalRepository {
@@ -33,7 +34,7 @@ export class FirestoreJournalRepository implements IJournalRepository {
     this.photoQueue = new PhotoUploadQueue(deps.kv);
     this.store = new OfflineCollection<Journal>(deps, {
       name: 'journals',
-      path: (uid) => ['users', uid, 'journals'],
+      path: (uid) => [...userFirestorePath(uid), 'journals'],
       // Device-local photo URIs are only legal in explicit demo mode.
       schema: journalSchemaFor(deps.mode === 'demo'),
       orderByField: 'createdAt',

@@ -1,3 +1,4 @@
+import { userFirestorePath } from '../../config/firebasePaths';
 import { UserProfile } from '../../models/user';
 import { userProfileSchemaFor } from '../../schemas/userSchema';
 import { OfflineDocument } from '../sync/OfflineDocument';
@@ -12,7 +13,7 @@ export class ProfileNotFoundError extends Error {
   }
 }
 
-/** /users/{uid} */
+/** /apps/mouthjournal/users/{uid} */
 export class FirestoreUserProfileRepository implements IUserProfileRepository {
   private readonly store: OfflineDocument<UserProfile>;
   private readonly schema;
@@ -21,7 +22,7 @@ export class FirestoreUserProfileRepository implements IUserProfileRepository {
     this.schema = userProfileSchemaFor(deps.mode === 'demo');
     this.store = new OfflineDocument<UserProfile>(deps, {
       name: 'profile',
-      path: (uid) => ['users', uid],
+      path: (uid) => userFirestorePath(uid),
       schema: this.schema,
       isOwnedBy: (p, uid) => p.uid === uid,
     });

@@ -45,3 +45,9 @@ ui-debug.log
 # generated native folders
 /ios
 /android
+
+# Firebase local client configs and credentials
+firebase/native/
+google-services.json
+GoogleService-Info.plist
+*service-account*.json

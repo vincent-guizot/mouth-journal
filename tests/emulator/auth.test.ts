@@ -9,7 +9,7 @@ import { AuthError, AuthService, PendingChangesError, SessionUser } from '../../
 import { createRepositoryBundle } from '../../src/repositories/createRepositories';
 import { createMemoryKeyValueStore, userKeyPrefix } from '../../src/storage/keyValueStore';
 import { ImageUploadError, MAX_IMAGE_BYTES, uploadImage } from '../../src/services/images/imageUpload';
-import { ClientHandle, FIRESTORE_HOST, PROJECT_ID, STORAGE_HOST, createClient, getOobCodes, placeInput, uniqueEmail, validJournalDraft } from './helpers';
+import { ClientHandle, FIRESTORE_HOST, PROJECT_ID, STORAGE_HOST, createClient, getOobCodes, grantMouthJournalAccess, placeInput, uniqueEmail, validJournalDraft } from './helpers';
 
 const root = path.resolve(__dirname, '../..');
 let admin: RulesTestEnvironment;
@@ -35,21 +35,33 @@ const setup = () => {
   return { client, kv, repositories, service };
 };
 
+/** New identities stay denied until a trusted administrator grants application access. */
+const registerApproved = async (ctx: ReturnType<typeof setup>, email: string, password: string, name: string): Promise<SessionUser> => {
+  await assert.rejects(ctx.service.register(email, password, name),
+    (error: AuthError) => error.code === 'app/profile-create-failed' &&
+      (error.cause as { code?: string })?.code === 'permission-denied');
+  await grantMouthJournalAccess(ctx.client);
+  const session = await ctx.service.getCurrentSession();
+  assert.ok(session);
+  await ctx.service.ensureProfile(session);
+  return session;
+};
+
 /** Server-side view that bypasses rules (verification only). */
 // withSecurityRulesDisabled resolves to void, so results are captured by closure.
 const adminDocs = async (uid: string) => {
   const out: Record<string, number> = {};
   await admin.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    for (const sub of ['journals', 'wishlist', 'preferences']) out[sub] = (await getDocs(collection(db, 'users', uid, sub))).size;
-    out.profile = (await getDocFromServer(doc(db, 'users', uid))).exists() ? 1 : 0;
+    for (const sub of ['journals', 'wishlist', 'preferences']) out[sub] = (await getDocs(collection(db, 'apps', 'mouthjournal', 'users', uid, sub))).size;
+    out.profile = (await getDocFromServer(doc(db, 'apps', 'mouthjournal', 'users', uid))).exists() ? 1 : 0;
   });
   return out;
 };
 const adminFiles = async (uid: string) => {
   let count = 0;
   await admin.withSecurityRulesDisabled(async (ctx) => {
-    const res = await listAll(ref(ctx.storage(`gs://${PROJECT_ID}.appspot.com`), `users/${uid}`));
+    const res = await listAll(ref(ctx.storage(`gs://${PROJECT_ID}.appspot.com`), `apps/mouthjournal/users/${uid}`));
     count = res.items.length;
     for (const p of res.prefixes) count += (await listAll(p)).items.length;
   });
@@ -75,11 +87,11 @@ describe('AuthService with Firebase Auth emulator', () => {
     await assert.rejects(ctx.service.register(email, PASSWORD, '  '), (e: AuthError) => e.code === 'app/invalid-name');
   });
 
-  test('register creates the Auth user, sets displayName and creates /users/{uid}', async () => {
-    session = await ctx.service.register(email, PASSWORD, 'Rina');
+  test('register creates the Auth user, sets displayName and creates /apps/mouthjournal/users/{uid}', async () => {
+    session = await registerApproved(ctx, email, PASSWORD, 'Rina');
     assert.equal(session.email, email);
     assert.equal(ctx.client.auth.currentUser?.displayName, 'Rina');
-    const snap = await getDocFromServer(doc(ctx.client.db, 'users', session.uid));
+    const snap = await getDocFromServer(doc(ctx.client.db, 'apps', 'mouthjournal', 'users', session.uid));
     assert.equal(snap.data()?.displayName, 'Rina');
     assert.equal(snap.data()?.email, email);
   });
@@ -131,7 +143,7 @@ describe('AuthService with Firebase Auth emulator', () => {
     assert.equal(ctx.client.auth.currentUser?.displayName, 'Rina Baru');
     const codes = await getOobCodes();
     assert.ok(codes.some((c) => c.requestType === 'VERIFY_AND_CHANGE_EMAIL'));
-    assert.equal((await getDocFromServer(doc(ctx.client.db, 'users', session.uid))).data()?.displayName, 'Rina Baru');
+    assert.equal((await getDocFromServer(doc(ctx.client.db, 'apps', 'mouthjournal', 'users', session.uid))).data()?.displayName, 'Rina Baru');
   });
 
   test('logout refuses to drop unsynced changes, unless explicitly discarded; clears user cache', async () => {
@@ -157,7 +169,7 @@ describe('Account deletion (Auth + Firestore + Storage)', () => {
     const ctx = setup();
     try {
       const email = uniqueEmail('del');
-      const s = await ctx.service.register(email, PASSWORD, 'Hapus Saya');
+      const s = await registerApproved(ctx, email, PASSWORD, 'Hapus Saya');
       const { journalRepository, wishlistRepository, userPreferencesRepository } = ctx.repositories;
       await journalRepository.createJournal(s.uid, validJournalDraft());
       await journalRepository.createJournal(s.uid, validJournalDraft({ placeName: 'Kedua' }));
@@ -193,7 +205,7 @@ describe('Image upload against Storage emulator', () => {
   let uid: string;
   before(async () => {
     ctx = setup();
-    uid = (await ctx.service.register(uniqueEmail('img'), PASSWORD, 'Img')).uid;
+    uid = (await registerApproved(ctx, uniqueEmail('img'), PASSWORD, 'Img')).uid;
   });
   after(async () => ctx.client.dispose());
 

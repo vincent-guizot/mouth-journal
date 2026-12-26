@@ -4,7 +4,11 @@ service cloud.firestore {
 
     // ------------------------------------------------------------ helpers
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId
+        && 'privatestackApps' in request.auth.token
+        && request.auth.token.privatestackApps is map
+        && 'mouthjournal' in request.auth.token.privatestackApps
+        && request.auth.token.privatestackApps.mouthjournal == true;
     }
 
     function incoming() {
@@ -110,7 +114,7 @@ service cloud.firestore {
         && (!('updatedAt' in d) || isIsoDate(d.updatedAt));
     }
 
-    match /users/{userId} {
+    match /apps/mouthjournal/users/{userId} {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) && validProfile(userId);
       allow update: if isOwner(userId) && validProfile(userId)

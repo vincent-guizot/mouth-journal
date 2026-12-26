@@ -22,6 +22,7 @@ describe('App mode resolution', () => {
     assert.equal(resolveAppMode({ demoModeFlag: 'true', firebaseConfig: {} }), 'demo');
     assert.equal(resolveAppMode({ demoModeFlag: undefined, firebaseConfig: {} }), 'unconfigured');
     assert.equal(resolveAppMode({ demoModeFlag: 'false', firebaseConfig: full }), 'firebase');
+    assert.equal(resolveAppMode({ demoModeFlag: 'false', firebaseConfig: { ...full, storageBucket: undefined } }), 'firebase');
   });
 });
 
@@ -146,5 +147,26 @@ describe('Remote helpers', () => {
   });
   test('stripUndefined removes undefined recursively but keeps null', () => {
     assert.deepEqual(stripUndefined({ a: undefined, b: null, c: [{ d: undefined, e: 1 }] }), { b: null, c: [{ e: 1 }] });
+  });
+});
+
+
+describe('TownHall shared Auth protection', () => {
+  test('rejects account deletion before touching session, data or Auth', async () => {
+    const kv = createMemoryKeyValueStore();
+    await kv.setItem('sentinel', 'preserved');
+    const repositories = createRepositoryBundle({ mode: 'firebase', db: null, kv });
+    const sharedAuth = {
+      app: { options: { projectId: 'privatestack-prod' } },
+      get currentUser() { throw new Error('Session must not be accessed for shared account deletion'); },
+    };
+    const service = new AuthService({ mode: 'firebase', auth: sharedAuth as never, db: null, storage: null, kv, repositories });
+    await assert.rejects(service.deleteAccount('Passw0rd123'),
+      (error: AuthError) => error.code === 'app/shared-auth-account' && error.message.includes('Cashflowy'));
+    assert.equal(await kv.getItem('sentinel'), 'preserved');
+  });
+  test('Firestore-only mode still rejects photo upload without a Storage bucket', async () => {
+    await assert.rejects(uploadImage({ mode: 'firebase', storage: null },
+      { uri: 'file:///photo.jpg', userId: 'u', folder: 'journals' }), BackendNotConfiguredError);
   });
 });

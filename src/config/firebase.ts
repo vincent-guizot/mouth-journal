@@ -14,7 +14,7 @@ export interface FirebaseServices {
   app: FirebaseApp;
   auth: Auth;
   db: Firestore;
-  storage: FirebaseStorage;
+  storage: FirebaseStorage | null;
 }
 
 const createServices = (): FirebaseServices | null => {
@@ -47,7 +47,7 @@ const createServices = (): FirebaseServices | null => {
       ? getAuth(app)
       : initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
 
-  return { app, auth, db: getFirestore(app), storage: getStorage(app) };
+  return { app, auth, db: getFirestore(app), storage: rawFirebaseConfig.storageBucket ? getStorage(app) : null };
 };
 
 export const firebaseServices: FirebaseServices | null = createServices();

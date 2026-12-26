@@ -31,8 +31,7 @@ export const validateFirebaseConfig = (config: FirebaseClientConfig): boolean =>
       !config.apiKey.includes('DEMO_KEY') &&
       config.projectId &&
       !config.projectId.includes('placeholder') &&
-      config.appId &&
-      config.storageBucket
+      config.appId
   );
 
 export const resolveAppMode = (input: {

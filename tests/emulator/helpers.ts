@@ -51,6 +51,7 @@ export const uniqueEmail = (label: string) => `${label}-${Date.now()}-${Math.flo
 export const signUp = async (client: ClientHandle, label: string, password = 'Passw0rd!') => {
   const email = uniqueEmail(label);
   const cred = await createUserWithEmailAndPassword(client.auth, email, password);
+  await grantMouthJournalAccess(client);
   return { uid: cred.user.uid, email, password };
 };
 
@@ -96,3 +97,22 @@ export const placeInput = (placeId = 'osm-node-555') => ({
   latitude: -6.21,
   longitude: 106.82,
 });
+
+/** Trusted administrator grant for local Auth emulator fixtures only. */
+export const grantMouthJournalAccess = async (client: ClientHandle): Promise<void> => {
+  if (!PROJECT_ID.startsWith('demo-') || !/^(127[.]0[.]0[.]1|localhost):[0-9]+$/.test(AUTH_HOST)) {
+    throw new Error('Claims fixtures are restricted to local demo emulators.');
+  }
+  const user = client.auth.currentUser;
+  if (!user) throw new Error('No emulator user to authorize.');
+  const response = await fetch(
+    'http://' + AUTH_HOST + '/identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID + '/accounts:update',
+    {
+      method: 'POST',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localId: user.uid, customAttributes: JSON.stringify({ privatestackApps: { mouthjournal: true } }) }),
+    }
+  );
+  if (!response.ok) throw new Error('Auth emulator entitlement grant failed: ' + response.status);
+  await user.getIdToken(true);
+};

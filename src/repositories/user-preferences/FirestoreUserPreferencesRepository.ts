@@ -1,3 +1,4 @@
+import { userFirestorePath } from '../../config/firebasePaths';
 import { AppSettings, DEFAULT_APP_SETTINGS, FoodPreferences } from '../../models/preferences';
 import { AppSettingsSchema, PreferencesPatch, PreferencesPatchSchema } from '../../schemas/preferencesSchema';
 import { OfflineDocument } from '../sync/OfflineDocument';
@@ -20,14 +21,14 @@ export const mergePreferencesPatch = (current: AppSettings, rawPatch: Preference
   });
 };
 
-/** /users/{uid}/preferences/settings */
+/** /apps/mouthjournal/users/{uid}/preferences/settings */
 export class FirestoreUserPreferencesRepository implements IUserPreferencesRepository {
   private readonly store: OfflineDocument<AppSettings>;
 
   constructor(deps: RepositoryDeps) {
     this.store = new OfflineDocument<AppSettings>(deps, {
       name: 'settings',
-      path: (uid) => ['users', uid, 'preferences', 'settings'],
+      path: (uid) => [...userFirestorePath(uid), 'preferences', 'settings'],
       schema: AppSettingsSchema,
     });
   }

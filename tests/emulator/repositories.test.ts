@@ -22,7 +22,7 @@ before(async () => {
   client = createClient();
   ({ uid, email } = await signUp(client, 'repo'));
   // Warm up the gRPC channel so the first timed write is not measured cold.
-  await getDocFromServer(doc(client.db, 'users', uid)).catch(() => undefined);
+  await getDocFromServer(doc(client.db, 'apps', 'mouthjournal', 'users', uid)).catch(() => undefined);
 });
 
 /** Like the app: every load re-flushes the queue until the reconnect settles. */
@@ -51,7 +51,7 @@ describe('Journal repository (online)', () => {
     assert.equal(created.sync, 'synced');
     assert.equal(created.data.userId, uid);
     assert.equal(created.data.overallRating, 3.8);
-    assert.ok((await serverDoc('users', uid, 'journals', created.data.id)).exists());
+    assert.ok((await serverDoc('apps', 'mouthjournal', 'users', uid, 'journals', created.data.id)).exists());
 
     const list = await journalRepository.getJournals(uid);
     assert.ok(list.some((j) => j.id === created.data.id));
@@ -64,12 +64,12 @@ describe('Journal repository (online)', () => {
     assert.equal(updated.data.overallRating, 4.8, 'overallRating recomputed from criteria');
     assert.equal(updated.data.createdAt, created.data.createdAt, 'createdAt immutable');
     assert.ok(updated.data.updatedAt);
-    const remote = await serverDoc('users', uid, 'journals', created.data.id);
+    const remote = await serverDoc('apps', 'mouthjournal', 'users', uid, 'journals', created.data.id);
     assert.equal(remote.data()?.reviewText, 'Updated');
 
     const deleted = await journalRepository.deleteJournal(uid, created.data.id);
     assert.equal(deleted.sync, 'synced');
-    assert.equal((await serverDoc('users', uid, 'journals', created.data.id)).exists(), false);
+    assert.equal((await serverDoc('apps', 'mouthjournal', 'users', uid, 'journals', created.data.id)).exists(), false);
     assert.equal(await journalRepository.getJournalById(uid, created.data.id), null);
   });
 
@@ -143,8 +143,8 @@ describe('Journal repository (offline-first)', () => {
     const list = await journalRepository.getJournals(uid);
     const created = list.find((j) => j.placeName === 'Offline Create');
     assert.ok(created);
-    assert.ok((await serverDoc('users', uid, 'journals', created!.id)).exists());
-    assert.equal((await serverDoc('users', uid, 'journals', online.data.id)).data()?.reviewText, 'edited offline');
+    assert.ok((await serverDoc('apps', 'mouthjournal', 'users', uid, 'journals', created!.id)).exists());
+    assert.equal((await serverDoc('apps', 'mouthjournal', 'users', uid, 'journals', online.data.id)).data()?.reviewText, 'edited offline');
     assert.ok(!list.some((j) => j.placeName === 'Delete Me'));
   });
 
@@ -183,7 +183,7 @@ describe('Journal repository (offline-first)', () => {
     const tasksAfter = await journalRepository.photoQueue.getQueue(uid);
     assert.equal(tasksAfter.length, 0);
 
-    const docSnap = await serverDoc('users', uid, 'journals', createdJournalId);
+    const docSnap = await serverDoc('apps', 'mouthjournal', 'users', uid, 'journals', createdJournalId);
     assert.ok(docSnap.exists());
     assert.deepEqual(docSnap.data()?.photoUrls, [fakeCloudUrl]);
     assert.equal(docSnap.data()?.pendingPhotoUris, undefined);
@@ -218,11 +218,11 @@ describe('Wishlist repository', () => {
     assert.equal(again.data.createdAt, first.data.createdAt);
     assert.equal((await wishlistRepository.getWishlist(uid)).filter((w) => w.placeId === 'osm-way-42').length, 1);
     assert.equal(await wishlistRepository.isInWishlist(uid, 'osm-way-42'), true);
-    assert.equal((await serverDoc('users', uid, 'wishlist', 'osm-way-42')).data()?.placeName, 'Bakery Test');
+    assert.equal((await serverDoc('apps', 'mouthjournal', 'users', uid, 'wishlist', 'osm-way-42')).data()?.placeName, 'Bakery Test');
 
     await wishlistRepository.removeFromWishlist(uid, 'osm-way-42');
     assert.equal(await wishlistRepository.isInWishlist(uid, 'osm-way-42'), false);
-    assert.equal((await serverDoc('users', uid, 'wishlist', 'osm-way-42')).exists(), false);
+    assert.equal((await serverDoc('apps', 'mouthjournal', 'users', uid, 'wishlist', 'osm-way-42')).exists(), false);
   });
 
   test('rejects input without coordinates or with a name as id', async () => {
@@ -243,7 +243,7 @@ describe('Wishlist repository', () => {
     }
     assert.equal(sync, 'pending');
     assert.equal((await syncUntilEmpty(() => wishlistRepository.syncPending(uid))).pending, 0);
-    assert.ok((await serverDoc('users', uid, 'wishlist', 'osm-node-777')).exists());
+    assert.ok((await serverDoc('apps', 'mouthjournal', 'users', uid, 'wishlist', 'osm-node-777')).exists());
   });
 });
 
@@ -262,14 +262,14 @@ describe('Menu Wishlist repository', () => {
     assert.ok(created.data.id.startsWith('mw-'));
     assert.equal(created.data.userId, uid);
     assert.equal(created.data.menuName, 'Espresso Romano');
-    assert.ok((await serverDoc('users', uid, 'menuWishlist', created.data.id)).exists());
+    assert.ok((await serverDoc('apps', 'mouthjournal', 'users', uid, 'menuWishlist', created.data.id)).exists());
 
     const list = await menuWishlistRepository.getMenuWishlist(uid);
     assert.ok(list.some((m) => m.id === created.data.id));
 
     const removed = await menuWishlistRepository.removeMenuWishlist(uid, created.data.id);
     assert.equal(removed.sync, 'synced');
-    assert.equal((await serverDoc('users', uid, 'menuWishlist', created.data.id)).exists(), false);
+    assert.equal((await serverDoc('apps', 'mouthjournal', 'users', uid, 'menuWishlist', created.data.id)).exists(), false);
   });
 
   test('offline add is pending and synced later', async () => {
@@ -293,7 +293,7 @@ describe('Menu Wishlist repository', () => {
     }
     assert.equal(sync, 'pending');
     assert.equal((await syncUntilEmpty(() => menuWishlistRepository.syncPending(uid))).pending, 0);
-    assert.ok((await serverDoc('users', uid, 'menuWishlist', createdId)).exists());
+    assert.ok((await serverDoc('apps', 'mouthjournal', 'users', uid, 'menuWishlist', createdId)).exists());
   });
 });
 
@@ -313,7 +313,7 @@ describe('Profile and preferences repositories', () => {
     const updated = await userProfileRepository.updateProfile(uid, { bio: 'Pecinta kopi', uid: 'hijack' });
     assert.equal(updated.data.uid, uid);
     assert.equal(updated.data.createdAt, saved.data.createdAt);
-    assert.equal((await serverDoc('users', uid)).data()?.bio, 'Pecinta kopi');
+    assert.equal((await serverDoc('apps', 'mouthjournal', 'users', uid)).data()?.bio, 'Pecinta kopi');
     assert.equal((await userProfileRepository.getProfile(uid))?.bio, 'Pecinta kopi');
   });
 
@@ -330,7 +330,7 @@ describe('Profile and preferences repositories', () => {
     assert.equal(data.searchRadiusKm, 10);
     assert.deepEqual(data.foodPreferences.favoriteCategories, ['Kopi', 'Bakery']);
     assert.deepEqual(data.foodPreferences.preferredVenueTypes, ['Café'], 'unrelated field preserved');
-    const remote = (await serverDoc('users', uid, 'preferences', 'settings')).data();
+    const remote = (await serverDoc('apps', 'mouthjournal', 'users', uid, 'preferences', 'settings')).data();
     assert.equal(remote?.searchRadiusKm, 10);
     assert.deepEqual(remote?.foodPreferences.preferredVenueTypes, ['Café']);
     const reread = await bundle().userPreferencesRepository.getSettings(uid);

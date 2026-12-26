@@ -1,3 +1,4 @@
+import { userFirestorePath, userStoragePath } from '../../config/firebasePaths';
 import {
   Auth,
   EmailAuthProvider,
@@ -219,7 +220,7 @@ export class AuthService {
   // ------------------------------------------------------------ profile sync
 
   /**
-   * Load /users/{uid}; create it from the auth identity if missing. Auth is the
+   * Load /apps/mouthjournal/users/{uid}; create it from the auth identity if missing. Auth is the
    * source of truth for uid and email (email changes only after verification).
    */
   async ensureProfile(session: SessionUser): Promise<UserProfile> {
@@ -400,10 +401,11 @@ export class AuthService {
   /** Deletes every Firestore document and Storage object owned by uid. */
   async deleteUserData(uid: string): Promise<DeleteAccountReport> {
     const { db, storage } = this.deps;
-    if (!db || !storage) throw new BackendNotConfiguredError();
+    if (!db) throw new BackendNotConfiguredError();
+    const [root, ...userSegments] = userFirestorePath(uid);
     let firestoreDocumentsDeleted = 0;
     for (const sub of ['journals', 'wishlist', 'menuWishlist', 'preferences']) {
-      const snap = await getDocs(collection(db, 'users', uid, sub));
+      const snap = await getDocs(collection(db, root, ...userSegments, sub));
       const docs = snap.docs;
       for (let i = 0; i < docs.length; i += 400) {
         const batch = writeBatch(db);
@@ -412,9 +414,9 @@ export class AuthService {
       }
       firestoreDocumentsDeleted += docs.length;
     }
-    await deleteDoc(doc(db, 'users', uid));
+    await deleteDoc(doc(db, root, ...userSegments));
     firestoreDocumentsDeleted += 1;
-    const storageFilesDeleted = await this.deleteStorageFolder(ref(storage, `users/${uid}`));
+    const storageFilesDeleted = storage ? await this.deleteStorageFolder(ref(storage, userStoragePath(uid))) : 0;
     return { firestoreDocumentsDeleted, storageFilesDeleted };
   }
 
@@ -434,6 +436,12 @@ export class AuthService {
       await this.deps.kv.removeItem(DEMO_SESSION_KEY);
       this.emitDemo(null);
       return { firestoreDocumentsDeleted: 0, storageFilesDeleted: 0 };
+    }
+    if (this.deps.auth?.app.options.projectId === 'privatestack-prod') {
+      throw new AuthError(
+        'app/shared-auth-account',
+        'Akun Firebase TownHall dipakai bersama Cashflowy. Penghapusan akun harus dikelola administrator agar data dan akses aplikasi lain tetap aman.'
+      );
     }
     const user = this.requireAuth().currentUser;
     if (!user || !user.email) throw new AuthError('app/not-signed-in', 'Tidak ada sesi login aktif.');

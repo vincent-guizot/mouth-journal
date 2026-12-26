@@ -1,3 +1,4 @@
+import { userFirestorePath } from '../../config/firebasePaths';
 import { MenuWishlistAddInput, MenuWishlistItem } from '../../models/menuWishlist';
 import { MenuWishlistAddInputSchema, MenuWishlistItemSchema } from '../../schemas/menuWishlistSchema';
 import { generateId } from '../../utils/ids';
@@ -5,14 +6,14 @@ import { OfflineCollection } from '../sync/OfflineCollection';
 import { MutationResult, RepositoryDeps, SyncState } from '../sync/types';
 import { IMenuWishlistRepository } from './IMenuWishlistRepository';
 
-/** /users/{uid}/menuWishlist/{id} */
+/** /apps/mouthjournal/users/{uid}/menuWishlist/{id} */
 export class FirestoreMenuWishlistRepository implements IMenuWishlistRepository {
   private readonly store: OfflineCollection<MenuWishlistItem>;
 
   constructor(deps: RepositoryDeps) {
     this.store = new OfflineCollection<MenuWishlistItem>(deps, {
       name: 'menuWishlist',
-      path: (uid) => ['users', uid, 'menuWishlist'],
+      path: (uid) => [...userFirestorePath(uid), 'menuWishlist'],
       schema: MenuWishlistItemSchema,
       orderByField: 'createdAt',
     });

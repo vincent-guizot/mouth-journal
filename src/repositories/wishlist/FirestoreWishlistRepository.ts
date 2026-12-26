@@ -1,17 +1,18 @@
+import { userFirestorePath } from '../../config/firebasePaths';
 import { WishlistAddInput, WishlistItem } from '../../models/wishlist';
 import { WishlistAddInputSchema, WishlistItemSchema } from '../../schemas/wishlistSchema';
 import { OfflineCollection } from '../sync/OfflineCollection';
 import { MutationResult, RepositoryDeps, SyncState } from '../sync/types';
 import { IWishlistRepository } from './IWishlistRepository';
 
-/** /users/{uid}/wishlist/{placeId} */
+/** /apps/mouthjournal/users/{uid}/wishlist/{placeId} */
 export class FirestoreWishlistRepository implements IWishlistRepository {
   private readonly store: OfflineCollection<WishlistItem>;
 
   constructor(deps: RepositoryDeps) {
     this.store = new OfflineCollection<WishlistItem>(deps, {
       name: 'wishlist',
-      path: (uid) => ['users', uid, 'wishlist'],
+      path: (uid) => [...userFirestorePath(uid), 'wishlist'],
       schema: WishlistItemSchema,
       orderByField: 'createdAt',
     });

@@ -3,7 +3,11 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId
+        && 'privatestackApps' in request.auth.token
+        && request.auth.token.privatestackApps is map
+        && 'mouthjournal' in request.auth.token.privatestackApps
+        && request.auth.token.privatestackApps.mouthjournal == true;
     }
 
     // Must match src/services/images/imageUpload.ts (MAX_IMAGE_BYTES, ALLOWED_IMAGE_TYPES).
@@ -14,12 +18,12 @@ service firebase.storage {
     }
 
     // Listing the user's own tree is needed for account deletion (listAll).
-    match /users/{userId}/{allPaths=**} {
+    match /apps/mouthjournal/users/{userId}/{allPaths=**} {
       allow list: if isOwner(userId);
     }
 
-    // Only the four known folders, one level deep: users/{uid}/{folder}/{file}
-    match /users/{userId}/{folder}/{fileName} {
+    // Only the four known folders, one level deep: apps/mouthjournal/users/{uid}/{folder}/{file}
+    match /apps/mouthjournal/users/{userId}/{folder}/{fileName} {
       allow get: if isOwner(userId);
       allow create, update: if isOwner(userId)
         && folder in ['journals', 'menus', 'avatars', 'banners']
